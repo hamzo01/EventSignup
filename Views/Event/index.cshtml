@@ -1,0 +1,33 @@
+﻿@model List<EventSignup.Models.Event>
+
+@{
+    ViewData["Title"] = "Event Manager";
+}
+
+<h1>Event Manager</h1>
+
+@foreach (var eventItem in Model)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2>@eventItem.Title</h2>
+
+            <p>
+                <strong>Date:</strong>
+                @eventItem.Date.ToString("MMMM dd, yyyy")
+            </p>
+
+            <p>
+                <strong>Location:</strong>
+                @eventItem.Location
+            </p>
+
+            <a asp-controller="Event"
+               asp-action="Manage"
+               asp-route-id="@eventItem.Id"
+               class="btn btn-primary">
+                Manage Attendees
+            </a>
+        </div>
+    </div>
+}
