@@ -1,58 +1,182 @@
-﻿using EventSignup.Models;
+﻿
+using EventSignup.Data;
+using EventSignup.Models;
+using EventSignup.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace EventSignup.Controllers
 {
     public class EventController : Controller
     {
-        private static List<Event> events = new List<Event>
+        private readonly ApplicationDbContext _context;
+        private readonly BlobStorageService _blobStorageService;
+
+        public EventController(
+            ApplicationDbContext context,
+            BlobStorageService blobStorageService)
         {
-            new Event
-            {
-                Id = 1,
-                Title = "Tech Conference",
-                Date = new DateTime(2026, 10, 10),
-                Location = "Ottawa",
-                Attendees = new List<Attendee>
-                {
-                    new Attendee { Name = "John Smith", Email = "john@example.com" },
-                    new Attendee { Name = "Sarah Ali", Email = "sarah@example.com" }
-                }
-            },
+            _context = context;
+            _blobStorageService = blobStorageService;
+        }
 
-            new Event
-            {
-                Id = 2,
-                Title = "Career Fair",
-                Date = new DateTime(2026, 10, 20),
-                Location = "Algonquin College",
-                Attendees = new List<Attendee>
-                {
-                    new Attendee { Name = "Adam Hassan", Email = "adam@example.com" }
-                }
-            },
-
-            new Event
-            {
-                Id = 3,
-                Title = "Software Development Workshop",
-                Date = new DateTime(2026, 11, 5),
-                Location = "Kanata",
-                Attendees = new List<Attendee>()
-            }
-        };
-
+        // Display all events
         public IActionResult Index()
         {
             ViewData["Title"] = "Event Manager";
 
+            var events = _context.Events
+                .Include(e => e.Attendees)
+                .ToList();
+
             return View(events);
         }
 
+        // Display the Create Event form
         [HttpGet]
-        public IActionResult Manage(int id)
+        public IActionResult Create()
         {
-            Event? selectedEvent = events.FirstOrDefault(e => e.Id == id);
+            ViewData["Title"] = "Create Event";
+            return View();
+        }
+
+        // Save a new event and upload its banner
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Event newEvent, IFormFile? bannerFile)
+        {
+            if (ModelState.IsValid)
+            {
+                if (bannerFile != null && bannerFile.Length > 0)
+                {
+                    newEvent.BannerUrl =
+                        await _blobStorageService.UploadAsync(bannerFile);
+                }
+
+                _context.Events.Add(newEvent);
+                await _context.SaveChangesAsync();
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewData["Title"] = "Create Event";
+            return View(newEvent);
+        }
+
+        // Display event details
+        [HttpGet]
+        public IActionResult Details(int id)
+        {
+            Event? selectedEvent = _context.Events
+                .Include(e => e.Attendees)
+                .FirstOrDefault(e => e.Id == id);
+
+            if (selectedEvent == null)
+            {
+                return NotFound();
+            }
+
+            ViewData["Title"] = "Event Details";
+            return View(selectedEvent);
+        }
+
+        // Display the Edit Event form
+        [HttpGet]
+        public IActionResult Edit(int id)
+        {
+            Event? selectedEvent = _context.Events.Find(id);
+
+            if (selectedEvent == null)
+            {
+                return NotFound();
+            }
+
+            ViewData["Title"] = "Edit Event";
+            return View(selectedEvent);
+        }
+
+        // Update an event and optionally replace its banner
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(
+            int id, Event updatedEvent, IFormFile? bannerFile)
+        {
+            if (id != updatedEvent.Id)
+            {
+                return BadRequest();
+            }
+
+            if (ModelState.IsValid)
+            {
+                Event? existingEvent = await _context.Events.FindAsync(id);
+
+                if (existingEvent == null)
+                {
+                    return NotFound();
+                }
+
+                existingEvent.Title = updatedEvent.Title;
+                existingEvent.Description = updatedEvent.Description;
+                existingEvent.Date = updatedEvent.Date;
+                existingEvent.Location = updatedEvent.Location;
+
+                if (bannerFile != null && bannerFile.Length > 0)
+                {
+                    existingEvent.BannerUrl =
+                        await _blobStorageService.UploadAsync(bannerFile);
+                }
+
+                await _context.SaveChangesAsync();
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewData["Title"] = "Edit Event";
+            return View(updatedEvent);
+        }
+
+        // Display the Delete confirmation page
+        [HttpGet]
+        public IActionResult Delete(int id)
+        {
+            Event? selectedEvent = _context.Events
+                .Include(e => e.Attendees)
+                .FirstOrDefault(e => e.Id == id);
+
+            if (selectedEvent == null)
+            {
+                return NotFound();
+            }
+
+            ViewData["Title"] = "Delete Event";
+            return View(selectedEvent);
+        }
+
+        // Delete an event from Azure SQL
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public IActionResult DeleteConfirmed(int id)
+        {
+            Event? selectedEvent = _context.Events.Find(id);
+
+            if (selectedEvent == null)
+            {
+                return NotFound();
+            }
+
+            _context.Events.Remove(selectedEvent);
+            _context.SaveChanges();
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Display one event and its attendees
+        [HttpGet("/events/{eventId:int}/attendees")]
+        public IActionResult Manage(int eventId)
+        {
+            Event? selectedEvent = _context.Events
+                .Include(e => e.Attendees)
+                .FirstOrDefault(e => e.Id == eventId);
 
             if (selectedEvent == null)
             {
@@ -60,14 +184,16 @@ namespace EventSignup.Controllers
             }
 
             ViewData["Title"] = "Manage Attendees";
-
             return View(selectedEvent);
         }
 
-        [HttpPost]
-        public IActionResult Manage(int id, Attendee attendee)
+        // Register an attendee
+        [HttpPost("/events/{eventId:int}/attendees/create")]
+        [ValidateAntiForgeryToken]
+        public IActionResult CreateAttendee(int eventId, Attendee attendee)
         {
-            Event? selectedEvent = events.FirstOrDefault(e => e.Id == id);
+            Event? selectedEvent = _context.Events
+                .FirstOrDefault(e => e.Id == eventId);
 
             if (selectedEvent == null)
             {
@@ -77,10 +203,83 @@ namespace EventSignup.Controllers
             if (!string.IsNullOrWhiteSpace(attendee.Name) &&
                 !string.IsNullOrWhiteSpace(attendee.Email))
             {
-                selectedEvent.Attendees.Add(attendee);
+                attendee.EventId = eventId;
+
+                _context.Attendees.Add(attendee);
+                _context.SaveChanges();
             }
 
-            return RedirectToAction("Manage", new { id = id });
+            return Redirect($"/events/{eventId}/attendees");
+        }
+
+        // Display the Edit Attendee form
+        [HttpGet("/events/{eventId:int}/attendees/{attendeeId}/edit")]
+        public IActionResult EditAttendee(int eventId, string attendeeId)
+        {
+            Attendee? attendee = _context.Attendees
+                .FirstOrDefault(a => a.Id == attendeeId &&
+                                     a.EventId == eventId);
+
+            if (attendee == null)
+            {
+                return NotFound();
+            }
+
+            ViewBag.EventId = eventId;
+            ViewData["Title"] = "Edit Attendee";
+
+            return View(attendee);
+        }
+
+        // Save changes to an attendee
+        [HttpPost("/events/{eventId:int}/attendees/{attendeeId}/edit")]
+        [ValidateAntiForgeryToken]
+        public IActionResult EditAttendee(
+            int eventId, string attendeeId, Attendee updatedAttendee)
+        {
+            Attendee? attendee = _context.Attendees
+                .FirstOrDefault(a => a.Id == attendeeId &&
+                                     a.EventId == eventId);
+
+            if (attendee == null)
+            {
+                return NotFound();
+            }
+
+            if (ModelState.IsValid)
+            {
+                attendee.Name = updatedAttendee.Name;
+                attendee.Email = updatedAttendee.Email;
+
+                _context.SaveChanges();
+
+                return RedirectToAction(nameof(Manage), new { eventId });
+            }
+
+            ViewBag.EventId = eventId;
+            ViewData["Title"] = "Edit Attendee";
+
+            return View(updatedAttendee);
+        }
+
+        // Delete an attendee
+        [HttpPost("/events/{eventId:int}/attendees/{attendeeId}/delete")]
+        [ValidateAntiForgeryToken]
+        public IActionResult DeleteAttendee(int eventId, string attendeeId)
+        {
+            Attendee? attendee = _context.Attendees
+                .FirstOrDefault(a => a.Id == attendeeId &&
+                                     a.EventId == eventId);
+
+            if (attendee == null)
+            {
+                return NotFound();
+            }
+
+            _context.Attendees.Remove(attendee);
+            _context.SaveChanges();
+
+            return RedirectToAction(nameof(Manage), new { eventId });
         }
     }
 }

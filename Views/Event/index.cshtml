@@ -6,28 +6,65 @@
 
 <h1>Event Manager</h1>
 
-@foreach (var eventItem in Model)
+<div class="mb-4">
+    <a asp-action="Create" class="btn btn-primary">
+        Create New Event
+    </a>
+</div>
+
+@if (Model.Any())
 {
-    <div class="card mb-3">
-        <div class="card-body">
-            <h2>@eventItem.Title</h2>
+    <div class="row">
+        @foreach (var eventItem in Model)
+        {
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h4 class="card-title">@eventItem.Title</h4>
 
-            <p>
-                <strong>Date:</strong>
-                @eventItem.Date.ToString("MMMM dd, yyyy")
-            </p>
+                        <p class="card-text">
+                            <strong>Date:</strong> @eventItem.Date.ToString("f")
+                        </p>
 
-            <p>
-                <strong>Location:</strong>
-                @eventItem.Location
-            </p>
+                        <p class="card-text">
+                            <strong>Location:</strong> @eventItem.Location
+                        </p>
 
-            <a asp-controller="Event"
-               asp-action="Manage"
-               asp-route-id="@eventItem.Id"
-               class="btn btn-primary">
-                Manage Attendees
-            </a>
-        </div>
+                        <p class="card-text">
+                            <strong>Attendees:</strong> @eventItem.Attendees.Count
+                        </p>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <a asp-action="Details"
+                               asp-route-id="@eventItem.Id"
+                               class="btn btn-info">
+                                Details
+                            </a>
+
+                            <a asp-action="Edit"
+                               asp-route-id="@eventItem.Id"
+                               class="btn btn-warning">
+                                Edit
+                            </a>
+
+                            <a asp-action="Delete"
+                               asp-route-id="@eventItem.Id"
+                               class="btn btn-danger">
+                                Delete
+                            </a>
+
+                            <a href="/events/@eventItem.Id/attendees"
+                               class="btn btn-success">
+                                Manage Attendees
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
+}
+else
+{
+    <p>No events available. Create your first event!</p>
 }

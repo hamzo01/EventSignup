@@ -1,0 +1,68 @@
+﻿@model EventSignup.Models.Event
+
+@{
+    ViewData["Title"] = "Event Details";
+}
+
+<h1>Event Details</h1>
+
+<h2>@Model.Title</h2>
+
+@if (!string.IsNullOrEmpty(Model.BannerUrl))
+{
+    <div class="mb-4">
+        <img src="@Model.BannerUrl"
+             alt="Banner for @Model.Title"
+             class="img-fluid rounded"
+             style="max-width: 700px; max-height: 350px; object-fit: cover;" />
+    </div>
+}
+
+<p>
+    <strong>Description:</strong> @Model.Description
+</p>
+
+<p>
+    <strong>Date:</strong> @Model.Date.ToString("MMMM dd, yyyy")
+</p>
+
+<p>
+    <strong>Location:</strong> @Model.Location
+</p>
+
+<hr />
+
+<h3>Attendees (@Model.Attendees.Count)</h3>
+
+@if (Model.Attendees.Count == 0)
+{
+    <p>No attendees have signed up yet.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var attendee in Model.Attendees)
+            {
+                <tr>
+                    <td>@attendee.Name</td>
+                    <td>@attendee.Email</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<a asp-action="Edit" asp-route-id="@Model.Id"
+   class="btn btn-warning">Edit Event</a>
+
+<a asp-action="Manage" asp-route-eventId="@Model.Id"
+   class="btn btn-info">Manage Attendees</a>
+
+<a asp-action="Index" class="btn btn-secondary">Back to Events</a>

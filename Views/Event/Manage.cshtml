@@ -22,24 +22,25 @@
 
 <h3>Signup</h3>
 
-<form asp-controller="Event" asp-action="Manage" method="post">
-
-    <input type="hidden" name="id" value="@Model.Id" />
+<form asp-controller="Event"
+      asp-action="CreateAttendee"
+      asp-route-eventId="@Model.Id"
+      method="post">
+    @Html.AntiForgeryToken()
 
     <div class="mb-3">
         <label for="Name" class="form-label">Name</label>
-        <input type="text" name="Name" id="Name" class="form-control" />
+        <input type="text" name="Name" id="Name" class="form-control" required />
     </div>
 
     <div class="mb-3">
         <label for="Email" class="form-label">Email</label>
-        <input type="email" name="Email" id="Email" class="form-control" />
+        <input type="email" name="Email" id="Email" class="form-control" required />
     </div>
 
     <button type="submit" class="btn btn-success">
         Sign Up
     </button>
-
 </form>
 
 <hr />
@@ -52,14 +53,47 @@
 }
 else
 {
-    <ul>
-        @foreach (var attendee in Model.Attendees)
-        {
-            <li>
-                @attendee.Name - @attendee.Email
-            </li>
-        }
-    </ul>
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var attendee in Model.Attendees)
+            {
+                <tr>
+                    <td>@attendee.Name</td>
+                    <td>@attendee.Email</td>
+                    <td>
+                        <a href="/events/@Model.Id/attendees/@attendee.Id/edit"
+                           class="btn btn-warning btn-sm">
+                            Edit
+                        </a>
+
+                        <form asp-controller="Event"
+                              asp-action="DeleteAttendee"
+                              asp-route-eventId="@Model.Id"
+                              asp-route-attendeeId="@attendee.Id"
+                              method="post"
+                              class="d-inline">
+
+                            @Html.AntiForgeryToken()
+
+                            <button type="submit"
+                                    class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Delete this attendee?');">
+                                Delete
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 }
 
 <a asp-controller="Event"
