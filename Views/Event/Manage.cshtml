@@ -1,4 +1,4 @@
-﻿@model EventSignup.Models.Event
+@model EventSignup.Models.Event
 
 @{
     ViewData["Title"] = "Manage Attendees";
@@ -20,30 +20,33 @@
 
 <hr />
 
-<h3>Signup</h3>
+@if (User.IsInRole("Organizer"))
+{
+    <h3>Add Attendee</h3>
 
-<form asp-controller="Event"
-      asp-action="CreateAttendee"
-      asp-route-eventId="@Model.Id"
-      method="post">
-    @Html.AntiForgeryToken()
+    <form asp-controller="Event"
+          asp-action="CreateAttendee"
+          asp-route-eventId="@Model.Id"
+          method="post">
+        @Html.AntiForgeryToken()
 
-    <div class="mb-3">
-        <label for="Name" class="form-label">Name</label>
-        <input type="text" name="Name" id="Name" class="form-control" required />
-    </div>
+        <div class="mb-3">
+            <label for="Name" class="form-label">Name</label>
+            <input type="text" name="Name" id="Name" class="form-control" required />
+        </div>
 
-    <div class="mb-3">
-        <label for="Email" class="form-label">Email</label>
-        <input type="email" name="Email" id="Email" class="form-control" required />
-    </div>
+        <div class="mb-3">
+            <label for="Email" class="form-label">Email</label>
+            <input type="email" name="Email" id="Email" class="form-control" required />
+        </div>
 
-    <button type="submit" class="btn btn-success">
-        Sign Up
-    </button>
-</form>
+        <button type="submit" class="btn btn-success">
+            Add Attendee
+        </button>
+    </form>
 
-<hr />
+    <hr />
+}
 
 <h3>Attendees</h3>
 
@@ -58,7 +61,10 @@ else
             <tr>
                 <th>Name</th>
                 <th>Email</th>
-                <th>Actions</th>
+                @if (User.IsInRole("Organizer"))
+                {
+                    <th>Actions</th>
+                }
             </tr>
         </thead>
 
@@ -68,28 +74,31 @@ else
                 <tr>
                     <td>@attendee.Name</td>
                     <td>@attendee.Email</td>
-                    <td>
-                        <a href="/events/@Model.Id/attendees/@attendee.Id/edit"
-                           class="btn btn-warning btn-sm">
-                            Edit
-                        </a>
+                    @if (User.IsInRole("Organizer"))
+                    {
+                        <td>
+                            <a href="/events/@Model.Id/attendees/@attendee.Id/edit"
+                               class="btn btn-warning btn-sm">
+                                Edit
+                            </a>
 
-                        <form asp-controller="Event"
-                              asp-action="DeleteAttendee"
-                              asp-route-eventId="@Model.Id"
-                              asp-route-attendeeId="@attendee.Id"
-                              method="post"
-                              class="d-inline">
+                            <form asp-controller="Event"
+                                  asp-action="DeleteAttendee"
+                                  asp-route-eventId="@Model.Id"
+                                  asp-route-attendeeId="@attendee.Id"
+                                  method="post"
+                                  class="d-inline">
 
-                            @Html.AntiForgeryToken()
+                                @Html.AntiForgeryToken()
 
-                            <button type="submit"
-                                    class="btn btn-danger btn-sm"
-                                    onclick="return confirm('Delete this attendee?');">
-                                Delete
-                            </button>
-                        </form>
-                    </td>
+                                <button type="submit"
+                                        class="btn btn-danger btn-sm"
+                                        onclick="return confirm('Delete this attendee?');">
+                                    Remove
+                                </button>
+                            </form>
+                        </td>
+                    }
                 </tr>
             }
         </tbody>

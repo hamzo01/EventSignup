@@ -1,4 +1,4 @@
-﻿@model List<EventSignup.Models.Event>
+@model List<EventSignup.Models.Event>
 
 @{
     ViewData["Title"] = "Event Manager";
@@ -6,11 +6,14 @@
 
 <h1>Event Manager</h1>
 
-<div class="mb-4">
-    <a asp-action="Create" class="btn btn-primary">
-        Create New Event
-    </a>
-</div>
+@if (User.IsInRole("Organizer"))
+{
+    <div class="mb-4">
+        <a asp-action="Create" class="btn btn-primary">
+            Create New Event
+        </a>
+    </div>
+}
 
 @if (Model.Any())
 {
@@ -41,22 +44,25 @@
                                 Details
                             </a>
 
-                            <a asp-action="Edit"
-                               asp-route-id="@eventItem.Id"
-                               class="btn btn-warning">
-                                Edit
-                            </a>
+                            @if (User.IsInRole("Organizer"))
+                            {
+                                <a asp-action="Edit"
+                                   asp-route-id="@eventItem.Id"
+                                   class="btn btn-warning">
+                                    Edit
+                                </a>
 
-                            <a asp-action="Delete"
-                               asp-route-id="@eventItem.Id"
-                               class="btn btn-danger">
-                                Delete
-                            </a>
+                                <a asp-action="Delete"
+                                   asp-route-id="@eventItem.Id"
+                                   class="btn btn-danger">
+                                    Delete
+                                </a>
 
-                            <a href="/events/@eventItem.Id/attendees"
-                               class="btn btn-success">
-                                Manage Attendees
-                            </a>
+                                <a href="/events/@eventItem.Id/attendees"
+                                   class="btn btn-success">
+                                    Manage Attendees
+                                </a>
+                            }
                         </div>
                     </div>
                 </div>
@@ -66,5 +72,5 @@
 }
 else
 {
-    <p>No events available. Create your first event!</p>
+    <p>No events available.@(User.IsInRole("Organizer") ? " Create your first event!" : "")</p>
 }

@@ -1,4 +1,4 @@
-﻿@model EventSignup.Models.Event
+@model EventSignup.Models.Event
 
 @{
     ViewData["Title"] = "Event Details";
@@ -32,37 +32,54 @@
 
 <hr />
 
-<h3>Attendees (@Model.Attendees.Count)</h3>
-
-@if (Model.Attendees.Count == 0)
+@if (User.Identity?.IsAuthenticated == true)
 {
-    <p>No attendees have signed up yet.</p>
+    <h3>Attendees (@Model.Attendees.Count)</h3>
+
+    @if (Model.Attendees.Count == 0)
+    {
+        <p>No attendees have signed up yet.</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var attendee in Model.Attendees)
+                {
+                    <tr>
+                        <td>@attendee.Name</td>
+                        <td>@attendee.Email</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
 }
 else
 {
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Email</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var attendee in Model.Attendees)
-            {
-                <tr>
-                    <td>@attendee.Name</td>
-                    <td>@attendee.Email</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <p class="text-muted">
+        Please <a asp-area="Identity" asp-page="/Account/Login">log in</a> to view the attendee list.
+    </p>
 }
 
-<a asp-action="Edit" asp-route-id="@Model.Id"
-   class="btn btn-warning">Edit Event</a>
+<div class="d-flex flex-wrap gap-2 mt-3">
+    @if (User.IsInRole("Organizer"))
+    {
+        <a asp-action="Edit" asp-route-id="@Model.Id"
+           class="btn btn-warning">Edit Event</a>
 
-<a asp-action="Manage" asp-route-eventId="@Model.Id"
-   class="btn btn-info">Manage Attendees</a>
+        <a asp-action="Delete" asp-route-id="@Model.Id"
+           class="btn btn-danger">Delete Event</a>
 
-<a asp-action="Index" class="btn btn-secondary">Back to Events</a>
+        <a asp-action="Manage" asp-route-eventId="@Model.Id"
+           class="btn btn-info">Manage Attendees</a>
+    }
+
+    <a asp-action="Index" class="btn btn-secondary">Back to Events</a>
+</div>

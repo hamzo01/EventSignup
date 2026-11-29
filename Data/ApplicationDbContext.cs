@@ -1,9 +1,11 @@
 ﻿using EventSignup.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventSignup.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class ApplicationDbContext : IdentityDbContext<IdentityUser>
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
@@ -11,7 +13,6 @@ namespace EventSignup.Data
         }
 
         public DbSet<Event> Events { get; set; }
-
         public DbSet<Attendee> Attendees { get; set; }
     }
 }

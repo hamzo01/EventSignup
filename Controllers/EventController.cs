@@ -1,12 +1,14 @@
-﻿
+
 using EventSignup.Data;
 using EventSignup.Models;
 using EventSignup.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventSignup.Controllers
 {
+    [Authorize]
     public class EventController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -20,7 +22,8 @@ namespace EventSignup.Controllers
             _blobStorageService = blobStorageService;
         }
 
-        // Display all events
+        // Display all events (publicly accessible)
+        [AllowAnonymous]
         public IActionResult Index()
         {
             ViewData["Title"] = "Event Manager";
@@ -34,6 +37,7 @@ namespace EventSignup.Controllers
 
         // Display the Create Event form
         [HttpGet]
+        [Authorize(Roles = "Organizer")]
         public IActionResult Create()
         {
             ViewData["Title"] = "Create Event";
@@ -43,6 +47,7 @@ namespace EventSignup.Controllers
         // Save a new event and upload its banner
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> Create(Event newEvent, IFormFile? bannerFile)
         {
             if (ModelState.IsValid)
@@ -63,8 +68,9 @@ namespace EventSignup.Controllers
             return View(newEvent);
         }
 
-        // Display event details
+        // Display event details (publicly accessible; attendee list gated in view)
         [HttpGet]
+        [AllowAnonymous]
         public IActionResult Details(int id)
         {
             Event? selectedEvent = _context.Events
@@ -82,6 +88,7 @@ namespace EventSignup.Controllers
 
         // Display the Edit Event form
         [HttpGet]
+        [Authorize(Roles = "Organizer")]
         public IActionResult Edit(int id)
         {
             Event? selectedEvent = _context.Events.Find(id);
@@ -98,6 +105,7 @@ namespace EventSignup.Controllers
         // Update an event and optionally replace its banner
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> Edit(
             int id, Event updatedEvent, IFormFile? bannerFile)
         {
@@ -137,6 +145,7 @@ namespace EventSignup.Controllers
 
         // Display the Delete confirmation page
         [HttpGet]
+        [Authorize(Roles = "Organizer")]
         public IActionResult Delete(int id)
         {
             Event? selectedEvent = _context.Events
@@ -155,6 +164,7 @@ namespace EventSignup.Controllers
         // Delete an event from Azure SQL
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public IActionResult DeleteConfirmed(int id)
         {
             Event? selectedEvent = _context.Events.Find(id);
@@ -170,8 +180,9 @@ namespace EventSignup.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // Display one event and its attendees
+        // Display one event and its attendees for management (Organizer only)
         [HttpGet("/events/{eventId:int}/attendees")]
+        [Authorize(Roles = "Organizer")]
         public IActionResult Manage(int eventId)
         {
             Event? selectedEvent = _context.Events
@@ -187,9 +198,10 @@ namespace EventSignup.Controllers
             return View(selectedEvent);
         }
 
-        // Register an attendee
+        // Register an attendee (Organizer only in Lab 6)
         [HttpPost("/events/{eventId:int}/attendees/create")]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public IActionResult CreateAttendee(int eventId, Attendee attendee)
         {
             Event? selectedEvent = _context.Events
@@ -212,8 +224,9 @@ namespace EventSignup.Controllers
             return Redirect($"/events/{eventId}/attendees");
         }
 
-        // Display the Edit Attendee form
+        // Display the Edit Attendee form (Organizer only)
         [HttpGet("/events/{eventId:int}/attendees/{attendeeId}/edit")]
+        [Authorize(Roles = "Organizer")]
         public IActionResult EditAttendee(int eventId, string attendeeId)
         {
             Attendee? attendee = _context.Attendees
@@ -231,9 +244,10 @@ namespace EventSignup.Controllers
             return View(attendee);
         }
 
-        // Save changes to an attendee
+        // Save changes to an attendee (Organizer only)
         [HttpPost("/events/{eventId:int}/attendees/{attendeeId}/edit")]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public IActionResult EditAttendee(
             int eventId, string attendeeId, Attendee updatedAttendee)
         {
@@ -262,9 +276,10 @@ namespace EventSignup.Controllers
             return View(updatedAttendee);
         }
 
-        // Delete an attendee
+        // Delete an attendee (Organizer only in Lab 6)
         [HttpPost("/events/{eventId:int}/attendees/{attendeeId}/delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Organizer")]
         public IActionResult DeleteAttendee(int eventId, string attendeeId)
         {
             Attendee? attendee = _context.Attendees
