@@ -2,9 +2,34 @@
 
 @{
     ViewData["Title"] = "Event Details";
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    bool isOrganizer = User.IsInRole("Organizer");
+    bool isRegistered = ViewBag.IsRegistered == true;
 }
 
 <h1>Event Details</h1>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Private Organizer SignalR Notifications -->
+<div id="organizer-notification-container"></div>
+
+<!-- Live Group Broadcast Notices -->
+<div id="live-update-container"></div>
 
 <h2>@Model.Title</h2>
 
@@ -30,46 +55,105 @@
     <strong>Location:</strong> @Model.Location
 </p>
 
+<p>
+    <strong>Total Attendees:</strong>
+    <span id="attendee-count-summary" class="badge bg-info text-dark">@Model.Attendees.Count</span>
+</p>
+
 <hr />
 
-@if (User.Identity?.IsAuthenticated == true)
-{
-    <h3>Attendees (@Model.Attendees.Count)</h3>
+<!-- Attendee Self-Registration Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <h4 class="card-title">Event Registration</h4>
 
-    @if (Model.Attendees.Count == 0)
-    {
-        <p>No attendees have signed up yet.</p>
-    }
-    else
-    {
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var attendee in Model.Attendees)
-                {
-                    <tr>
-                        <td>@attendee.Name</td>
-                        <td>@attendee.Email</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    }
-}
-else
+        @if (isAuthenticated)
+        {
+            @if (isRegistered)
+            {
+                <p class="text-success fw-semibold mb-2">
+                    You are currently registered for this event.
+                </p>
+
+                <form asp-action="Unregister"
+                      asp-route-eventId="@Model.Id"
+                      method="post"
+                      class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-danger">
+                        Unregister
+                    </button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="Register"
+                      asp-route-eventId="@Model.Id"
+                      method="post"
+                      class="row g-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-5">
+                        <label for="displayName" class="form-label">Your Name</label>
+                        <input type="text"
+                               id="displayName"
+                               name="displayName"
+                               value="@User.Identity?.Name"
+                               class="form-control"
+                               required />
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-success">
+                            Register for Event
+                        </button>
+                    </div>
+                </form>
+            }
+        }
+        else
+        {
+            <p class="text-muted mb-2">
+                Log in to register yourself for this event and view the attendee list.
+            </p>
+            <a asp-area="Identity"
+               asp-page="/Account/Login"
+               asp-route-returnUrl="@Context.Request.Path"
+               class="btn btn-primary">
+                Log in to Register
+            </a>
+        }
+    </div>
+</div>
+
+<!-- Live Attendee List -->
+@if (isAuthenticated)
 {
-    <p class="text-muted">
-        Please <a asp-area="Identity" asp-page="/Account/Login">log in</a> to view the attendee list.
+    <h3>Attendees (<span id="attendee-count">@Model.Attendees.Count</span>)</h3>
+
+    <p id="no-attendees-msg" class="@(Model.Attendees.Count == 0 ? "" : "d-none")">
+        No attendees have signed up yet.
     </p>
+
+    <table id="attendees-table" class="table @(Model.Attendees.Count == 0 ? "d-none" : "")">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+            </tr>
+        </thead>
+        <tbody id="attendees-table-body">
+            @foreach (var attendee in Model.Attendees)
+            {
+                <tr data-attendee-id="@attendee.Id">
+                    <td>@attendee.Name</td>
+                    <td>@attendee.Email</td>
+                </tr>
+            }
+        </tbody>
+    </table>
 }
 
 <div class="d-flex flex-wrap gap-2 mt-3">
-    @if (User.IsInRole("Organizer"))
+    @if (isOrganizer)
     {
         <a asp-action="Edit" asp-route-id="@Model.Id"
            class="btn btn-warning">Edit Event</a>
@@ -83,3 +167,143 @@ else
 
     <a asp-action="Index" class="btn btn-secondary">Back to Events</a>
 </div>
+
+@section Scripts {
+    <script>
+        window.hasPageSignalR = true;
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+        (function () {
+            const eventId = @Model.Id;
+            const isOrganizer = @(isOrganizer ? "true" : "false");
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/eventHub")
+                .withAutomaticReconnect()
+                .build();
+
+            function showAlert(containerId, cssClass, prefix, message) {
+                const container = document.getElementById(containerId);
+                if (!container) return;
+
+                const alertDiv = document.createElement("div");
+                alertDiv.className = `alert ${cssClass} alert-dismissible fade show`;
+                alertDiv.setAttribute("role", "alert");
+
+                const strong = document.createElement("strong");
+                strong.textContent = prefix + " ";
+                alertDiv.appendChild(strong);
+
+                const textNode = document.createTextNode(message);
+                alertDiv.appendChild(textNode);
+
+                const closeBtn = document.createElement("button");
+                closeBtn.type = "button";
+                closeBtn.className = "btn-close";
+                closeBtn.setAttribute("data-bs-dismiss", "alert");
+                closeBtn.setAttribute("aria-label", "Close");
+                alertDiv.appendChild(closeBtn);
+
+                container.prepend(alertDiv);
+            }
+
+            // Live attendee count and list update for everyone viewing this event
+            connection.on("ReceiveAttendeeUpdate", function (data) {
+                if (!data || data.eventId !== eventId) return;
+
+                const countEl = document.getElementById("attendee-count");
+                if (countEl) {
+                    countEl.textContent = data.attendeeCount;
+                }
+
+                const summaryCountEl = document.getElementById("attendee-count-summary");
+                if (summaryCountEl) {
+                    summaryCountEl.textContent = data.attendeeCount;
+                }
+
+                const tbody = document.getElementById("attendees-table-body");
+                const table = document.getElementById("attendees-table");
+                const emptyMsg = document.getElementById("no-attendees-msg");
+
+                if (data.action === "registered") {
+                    if (tbody) {
+                        const existing = tbody.querySelector(`tr[data-attendee-id="${CSS.escape(data.attendeeId)}"]`);
+                        if (!existing) {
+                            const row = document.createElement("tr");
+                            row.setAttribute("data-attendee-id", data.attendeeId);
+
+                            const nameCell = document.createElement("td");
+                            nameCell.textContent = data.attendeeName;
+                            row.appendChild(nameCell);
+
+                            const emailCell = document.createElement("td");
+                            emailCell.textContent = data.attendeeEmail;
+                            row.appendChild(emailCell);
+
+                            tbody.appendChild(row);
+                        }
+
+                        if (table) table.classList.remove("d-none");
+                        if (emptyMsg) emptyMsg.classList.add("d-none");
+                    }
+
+                    showAlert(
+                        "live-update-container",
+                        "alert-info",
+                        "Live Update:",
+                        `${data.attendeeName} just joined this event (${data.attendeeCount} total).`
+                    );
+                } else if (data.action === "unregistered") {
+                    if (tbody) {
+                        const row = tbody.querySelector(`tr[data-attendee-id="${CSS.escape(data.attendeeId)}"]`);
+                        if (row) {
+                            row.remove();
+                        }
+
+                        if (tbody.children.length === 0) {
+                            if (table) table.classList.add("d-none");
+                            if (emptyMsg) emptyMsg.classList.remove("d-none");
+                        }
+                    }
+
+                    showAlert(
+                        "live-update-container",
+                        "alert-secondary",
+                        "Live Update:",
+                        `${data.attendeeName} unregistered from this event (${data.attendeeCount} total).`
+                    );
+                }
+            });
+
+            // Private Organizer notification
+            if (isOrganizer) {
+                connection.on("ReceiveOrganizerNotification", function (message) {
+                    showAlert(
+                        "organizer-notification-container",
+                        "alert-primary",
+                        "Organizer Notification:",
+                        message
+                    );
+                });
+            }
+
+            async function startConnection() {
+                try {
+                    await connection.start();
+                    await connection.invoke("JoinEventGroup", eventId);
+                } catch (err) {
+                    console.error("SignalR connection error:", err);
+                }
+            }
+
+            connection.onreconnected(function () {
+                connection.invoke("JoinEventGroup", eventId)
+                    .catch(err => console.error("SignalR rejoin error:", err));
+            });
+
+            startConnection();
+        })();
+    </script>
+}

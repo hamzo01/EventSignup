@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace EventSignup.Models
 {
@@ -12,6 +12,8 @@ namespace EventSignup.Models
         [Required]
         [EmailAddress]
         public string Email { get; set; } = "";
+
+        public string? UserId { get; set; }
 
         public int EventId { get; set; }
 

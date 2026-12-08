@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = "Event Manager";
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    string? currentUserId = ViewBag.CurrentUserId as string;
 }
 
 <h1>Event Manager</h1>
@@ -20,10 +22,20 @@
     <div class="row">
         @foreach (var eventItem in Model)
         {
+            bool isRegistered = isAuthenticated &&
+                                !string.IsNullOrEmpty(currentUserId) &&
+                                eventItem.Attendees.Any(a => a.UserId == currentUserId);
+
             <div class="col-md-6 mb-4">
                 <div class="card h-100">
                     <div class="card-body">
-                        <h4 class="card-title">@eventItem.Title</h4>
+                        <h4 class="card-title">
+                            @eventItem.Title
+                            @if (isRegistered)
+                            {
+                                <span class="badge bg-success fs-6 ms-1">Registered</span>
+                            }
+                        </h4>
 
                         <p class="card-text">
                             <strong>Date:</strong> @eventItem.Date.ToString("f")
@@ -44,6 +56,34 @@
                                 Details
                             </a>
 
+                            @if (isAuthenticated)
+                            {
+                                @if (isRegistered)
+                                {
+                                    <form asp-action="Unregister"
+                                          asp-route-eventId="@eventItem.Id"
+                                          method="post"
+                                          class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger">
+                                            Unregister
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <form asp-action="Register"
+                                          asp-route-eventId="@eventItem.Id"
+                                          method="post"
+                                          class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-success">
+                                            Register
+                                        </button>
+                                    </form>
+                                }
+                            }
+
                             @if (User.IsInRole("Organizer"))
                             {
                                 <a asp-action="Edit"
@@ -59,7 +99,7 @@
                                 </a>
 
                                 <a href="/events/@eventItem.Id/attendees"
-                                   class="btn btn-success">
+                                   class="btn btn-outline-success">
                                     Manage Attendees
                                 </a>
                             }

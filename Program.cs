@@ -1,4 +1,5 @@
 using EventSignup.Data;
+using EventSignup.Hubs;
 using EventSignup.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
 
 builder.Services.AddScoped<BlobStorageService>();
 
@@ -75,5 +77,8 @@ app.MapControllerRoute(
 
 // Map Identity Razor Pages
 app.MapRazorPages();
+
+// Map SignalR Hub
+app.MapHub<EventHub>("/eventHub");
 
 app.Run();

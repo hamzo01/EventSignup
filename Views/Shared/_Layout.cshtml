@@ -39,6 +39,7 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
+            <div id="global-organizer-notifications"></div>
             @RenderBody()
         </main>
     </div>
@@ -52,5 +53,47 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+    @if (User.IsInRole("Organizer"))
+    {
+        <script>
+            if (!window.hasPageSignalR) {
+                const script = document.createElement("script");
+                script.src = "https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js";
+                script.crossOrigin = "anonymous";
+                script.onload = function () {
+                    const globalConnection = new signalR.HubConnectionBuilder()
+                        .withUrl("/eventHub")
+                        .withAutomaticReconnect()
+                        .build();
+
+                    globalConnection.on("ReceiveOrganizerNotification", function (message) {
+                        const container = document.getElementById("global-organizer-notifications");
+                        if (!container) return;
+
+                        const alertDiv = document.createElement("div");
+                        alertDiv.className = "alert alert-primary alert-dismissible fade show";
+                        alertDiv.setAttribute("role", "alert");
+
+                        const strong = document.createElement("strong");
+                        strong.textContent = "Organizer Notification: ";
+                        alertDiv.appendChild(strong);
+                        alertDiv.appendChild(document.createTextNode(message));
+
+                        const closeBtn = document.createElement("button");
+                        closeBtn.type = "button";
+                        closeBtn.className = "btn-close";
+                        closeBtn.setAttribute("data-bs-dismiss", "alert");
+                        closeBtn.setAttribute("aria-label", "Close");
+                        alertDiv.appendChild(closeBtn);
+
+                        container.prepend(alertDiv);
+                    });
+
+                    globalConnection.start().catch(err => console.error("Global SignalR error:", err));
+                };
+                document.body.appendChild(script);
+            }
+        </script>
+    }
 </body>
 </html>

@@ -26,7 +26,7 @@ namespace EventSignup.Data
             }
 
             // 2. Seed Users (idempotent)
-            await SeedUserAsync(userManager, "organizer@example.com", "Organizer123!", "Organizer");
+            var organizerUser = await SeedUserAsync(userManager, "organizer@example.com", "Organizer123!", "Organizer");
             await SeedUserAsync(userManager, "attendee@example.com", "Attendee123!", "Attendee");
 
             // 3. Seed Events (idempotent)
@@ -41,6 +41,7 @@ namespace EventSignup.Data
                         Date = new DateTime(2026, 12, 10),
                         Location = "Ottawa",
                         BannerUrl = "",
+                        OrganizerUserId = organizerUser.Id,
                         Attendees = new List<Attendee>
                         {
                             new Attendee { Name = "John Smith", Email = "john@example.com" },
@@ -55,6 +56,7 @@ namespace EventSignup.Data
                         Date = new DateTime(2026, 12, 15),
                         Location = "Algonquin College",
                         BannerUrl = "",
+                        OrganizerUserId = organizerUser.Id,
                         Attendees = new List<Attendee>
                         {
                             new Attendee { Name = "Adam Hassan", Email = "adam@example.com" },
@@ -69,6 +71,7 @@ namespace EventSignup.Data
                         Date = new DateTime(2026, 12, 20),
                         Location = "Kanata",
                         BannerUrl = "",
+                        OrganizerUserId = organizerUser.Id,
                         Attendees = new List<Attendee>
                         {
                             new Attendee { Name = "Michael Brown", Email = "michael@example.com" },
@@ -80,9 +83,26 @@ namespace EventSignup.Data
                 context.Events.AddRange(events);
                 await context.SaveChangesAsync();
             }
+            else
+            {
+                // Backfill OrganizerUserId on existing events created before Assignment 3
+                var unownedEvents = await context.Events
+                    .Where(e => string.IsNullOrEmpty(e.OrganizerUserId))
+                    .ToListAsync();
+
+                if (unownedEvents.Any())
+                {
+                    foreach (var ev in unownedEvents)
+                    {
+                        ev.OrganizerUserId = organizerUser.Id;
+                    }
+
+                    await context.SaveChangesAsync();
+                }
+            }
         }
 
-        private static async Task SeedUserAsync(
+        private static async Task<IdentityUser> SeedUserAsync(
             UserManager<IdentityUser> userManager,
             string email,
             string password,
@@ -110,6 +130,8 @@ namespace EventSignup.Data
             {
                 await userManager.AddToRoleAsync(user, role);
             }
+
+            return user;
         }
     }
 }
